@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng 3D sân khấu</title>
+<style>
+  body{margin:0;overflow:hidden;background:#15161c;font-family:sans-serif}
+  #ui{position:fixed;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:5}
+  #ui button{padding:8px 14px;border:0;border-radius:8px;background:#1d2b5a;color:#fff;cursor:pointer;font-size:14px}
+  #ui button:hover{background:#2f4390}
+</style>
+</head>
+<body>
+<div id="ui"></div>
+
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15161c);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 300);
+camera.position.set(0, 2.5, 30);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Lớp hiển thị nhãn chữ
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+labelRenderer.domElement.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none';
+document.body.appendChild(labelRenderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 3, 0);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(10, 20, 20);
+scene.add(sun);
+
+// Hàm tiện ích: tạo khối hộp theo mét
+function box(w,h,d,color,x,y,z,parent=scene){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+            new THREE.MeshStandardMaterial({color}));
+  m.position.set(x,y,z); parent.add(m); return m;
+}
+
+// Hàm tiện ích: tạo nhãn nổi gắn vào tọa độ 3D
+const labels = new THREE.Group(); scene.add(labels);
+function addLabel(text, pos){
+  const d = document.createElement('div');
+  d.textContent = text;
+  d.style.cssText = 'background:#0b1030cc;color:#fff;padding:3px 8px;border-radius:6px;font:600 12px sans-serif;border:1px solid #f5c542;white-space:nowrap';
+  const o = new CSS2DObject(d);
+  o.position.copy(pos); labels.add(o);
+}
+
+// ===== THÊM CODE MỚI Ở TRÊN DÒNG NÀY =====
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
+});
+
+let anim = null; // dùng cho bước 6
+renderer.setAnimationLoop(() => {
+  if (anim) {
+    anim.t = Math.min(anim.t + 0.02, 1);
+    const e = anim.t*anim.t*(3-2*anim.t);
+    camera.position.lerpVectors(anim.fromP, anim.toP, e);
+    controls.target.lerpVectors(anim.fromT, anim.toT, e);
+    if (anim.t === 1) anim = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
