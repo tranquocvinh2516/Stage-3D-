@@ -210,7 +210,7 @@ const stripImg = gc.toDataURL();
   led('LED dọc trái ngoài', 1.2, 4.8, -8.7, 3.55, -9.8, stripImg);
   led('LED dọc phải ngoài', 1.2, 4.8,  8.7, 3.55, -9.8, stripImg);
   led('LED Logo', 3, 0.8, 0, 7.5, -9.8);
- 4. Cột đen ngăn giữa các màn
+ //4. Cột đen ngăn giữa các màn
 [-5.4, 5.4, -7.6, 7.6].forEach(x => box(0.6, 8, 0.6, 0x0a0a12, x, 4.85, -9.6));
 
 // 5. Cột đèn chấm sáng ở rìa
@@ -222,12 +222,12 @@ const dotsGroup = new THREE.Group(); scene.add(dotsGroup);
     d.position.set(x, y, -9.5); dotsGroup.add(d);
   }
 });
- 6. Bậc thang giữa phía trước sân khấu (sân khấu cao 0,85 m, sàn -0,35 m)
+ //6. Bậc thang giữa phía trước sân khấu (sân khấu cao 0,85 m, sàn -0,35 m)
 [0.55, 0.25, -0.05].forEach((top, i) => {
   const hgt = top + 0.35;
   box(8, hgt, 0.6, 0x15152a, 0, -0.35 + hgt / 2, 0.3 + i * 0.6);
 });
- 7. Đèn moving head hai bên, chiếu chéo lên
+ //7. Đèn moving head hai bên, chiếu chéo lên
 function moverBeam(x, tilt) {
   box(0.7, 0.5, 0.7, 0x111111, x, 1.1, -1);
   const L = 12;
