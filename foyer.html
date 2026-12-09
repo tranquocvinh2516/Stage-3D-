@@ -109,16 +109,23 @@ B(3.2, 3.5, 8, 0xaaaaaa, 22.9, 6.5, 0, 'Thang máy');
 B(12, 0.5, 4.5, 0x888d99, -9.1, 8.25, 0, 'Thang cuốn 12 × 4,5 m');
 
 // ===== BOOTH: truyền tên file ảnh vào tham số cuối để dán ảnh lên mặt trước =====
-function booth(name, w, d, h, x, z, color, front, side = -1){
-  B(w, h, d, color, x, z, 0, `${name} • ${w} × ${d} × ${h} m`);
-  if (!front) return;
-  tex.load(front, t => {
+const items = [];
+function booth(name, w, d, h, x, z, color, front, side = -1, rot = 0){
+  const g = new THREE.Group();
+  g.position.set(x, 0, z); g.rotation.y = rot;
+  g.userData = { name, w, d, h, color, front, side };
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+  m.position.y = h / 2; m.castShadow = m.receiveShadow = true; g.add(m);
+  if (front) tex.load(front, t => {
     t.colorSpace = THREE.SRGBColorSpace;
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t }));
     if (side < 0) p.rotation.y = Math.PI;
-    p.position.set(x, h / 2, z + side * (d / 2 + 0.01));
-    scene.add(p);
+    p.position.set(0, h / 2, side * (d / 2 + 0.01)); g.add(p);
   });
+  const dv = document.createElement('div'); dv.className = 'lb';
+  dv.textContent = `${name} • ${w} × ${d} × ${h} m`;
+  const lab = new CSS2DObject(dv); labels.add(lab); g.userData.lab = lab;
+  scene.add(g); items.push(g); return g;
 }
 //     tên            rộng sâu cao   x     z    màu       ảnh mặt trước (null = chưa có)
 booth('Display Booth', 8.2, 0.5, 3,  3.8, 9.7, 0xffd84a, 'Dishplay .jpg');
@@ -151,7 +158,94 @@ Object.keys(views).forEach(k => {
   ui.appendChild(b);
 })();
 goView('Toàn cảnh', true);
+// ===== KÉO THẢ =====
+const cv = renderer.domElement;
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const hit = new THREE.Vector3(), offset = new THREE.Vector3();
+let selected = null, dragging = false;
+const history = [];
+const outline = new THREE.BoxHelper(new THREE.Group(), 0xffcc00);
+outline.visible = false; scene.add(outline);
 
+const snap = () => JSON.stringify(items.map(g => ({ ...g.userData, lab: undefined,
+  x: g.position.x, z: g.position.z, rot: g.rotation.y })));
+function save(){ history.push(snap()); if (history.length > 50) history.shift(); }
+function remove(g){ scene.remove(g); labels.remove(g.userData.lab); items.splice(items.indexOf(g), 1); }
+function restore(json){
+  items.slice().forEach(remove); selected = null;
+  JSON.parse(json).forEach(o => booth(o.name, o.w, o.d, o.h, o.x, o.z, o.color, o.front, o.side, o.rot));
+}
+function setMouse(e){
+  const r = cv.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+}
+function pick(e){
+  setMouse(e);
+  const h = ray.intersectObjects(items, true)[0]; if (!h) return null;
+  let o = h.object; while (o && !items.includes(o)) o = o.parent; return o;
+}
+
+cv.addEventListener('pointerdown', e => {
+  selected = pick(e);
+  if (!selected) return;
+  save();
+  if (ray.ray.intersectPlane(floor, hit)) offset.copy(hit).sub(selected.position);
+  dragging = true; controls.enabled = false;
+}, true);
+cv.addEventListener('pointermove', e => {
+  if (!dragging || !selected) return;
+  setMouse(e);
+  if (!ray.ray.intersectPlane(floor, hit)) return;
+  selected.position.x = Math.round((hit.x - offset.x) * 10) / 10;
+  selected.position.z = Math.round((hit.z - offset.z) * 10) / 10;
+});
+addEventListener('pointerup', () => { dragging = false; controls.enabled = true; });
+
+cv.addEventListener('dblclick', e => {
+  const g = pick(e); if (!g) return;
+  const u = g.userData;
+  const s = prompt('Tên, rộng, sâu, cao (m), ảnh mặt trước (bỏ trống nếu chưa có)',
+    `${u.name}, ${u.w}, ${u.d}, ${u.h}, ${u.front || ''}`);
+  if (!s) return;
+  const [name, w, d, h, front] = s.split(',').map(v => v.trim());
+  save();
+  const n = booth(name, +w, +d, +h, g.position.x, g.position.z, u.color, front || null, u.side, g.rotation.y);
+  remove(g); selected = n;
+});
+
+function undo(){ if (history.length) restore(history.pop()); }
+addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (!selected) return;
+  const k = e.key.toLowerCase();
+  if (k === 'r') { save(); selected.rotation.y += Math.PI / 2; }
+  if (k === 'delete' || k === 'backspace') { save(); remove(selected); selected = null; }
+  if (k === 'd') {
+    save(); const u = selected.userData;
+    selected = booth(u.name, u.w, u.d, u.h, selected.position.x + 1, selected.position.z + 1,
+      u.color, u.front, u.side, selected.rotation.y);
+  }
+});
+
+(function sync(){
+  requestAnimationFrame(sync);
+  items.forEach(g => g.userData.lab.position.set(g.position.x, g.userData.h + 0.5, g.position.z));
+  if (selected) { outline.setFromObject(selected); outline.visible = true; } else outline.visible = false;
+})();
+
+function addBtn(text, fn){
+  const b = document.createElement('button'); b.textContent = text; b.onclick = fn; ui.appendChild(b);
+}
+addBtn('+ Booth', () => { save(); selected = booth('Booth mới', 3, 2, 2.5, 0, 5, 0xcccccc, null); });
+addBtn('Hoàn tác', undo);
+addBtn('Lưu layout', () => { localStorage.setItem('foyer-layout', snap()); alert('Đã lưu layout trên trình duyệt này'); });
+addBtn('Mở layout', () => { const s = localStorage.getItem('foyer-layout'); if (s) { save(); restore(s); } else alert('Chưa có layout đã lưu'); });
+addBtn('Xuất ảnh', () => {
+  renderer.render(scene, camera);
+  const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'foyer-layout.png'; a.click();
+});
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); lr.setSize(innerWidth, innerHeight);
