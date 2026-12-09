@@ -100,12 +100,12 @@ function led(name, w, h, x, y, z, img){
 }
 
 //   tên      rộng  cao   x     y     z     ảnh
-led('LED 03', 6.5, 4,   -6.5,  3.2, -9.8, 'visual.jpg');
-led('LED 05', 6.5, 4,    6.5,  3.2, -9.8, 'visual.jpg');
-led('LED 08 • Logo', 1.5, 1.5, 0, 6.5, -9.8);
+//led('LED 03', 6.5, 4,   -6.5,  3.2, -9.8, 'visual.jpg');
+//led('LED 05', 6.5, 4,    6.5,  3.2, -9.8, 'visual.jpg');
+//led('LED 08 • Logo', 1.5, 1.5, 0, 6.5, -9.8);
   // ===== LED CHÍNH + PHÔNG NỀN =====
 // Khe giữa hai màn LED rộng 6,5 m nên LED chính để 6 x 4 m
-led('LED 04 • LED chính', 6, 4, 0, 3.2, -9.8, 'visual.jpg');
+//led('LED 04 • LED chính', 6, 4, 0, 3.2, -9.8, 'visual.jpg');
 
 const backdrop = new THREE.Mesh(
   new THREE.PlaneGeometry(20, 12),
@@ -175,6 +175,110 @@ const fxClock = new THREE.Clock();
   b.textContent = 'Đèn Beam';
   let on = true;
   b.onclick = () => { on = !on; beams.visible = on; b.style.opacity = on ? 1 : 0.5; };
+  document.getElementById('ui').appendChild(b);
+})();
+  // ===== BỐ CỤC MỚI THEO ẢNH THAM KHẢO =====
+if (typeof backdrop !== 'undefined') backdrop.visible = false; // ẩn phông navy cũ
+
+// 1. Phông sao
+const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 640;
+const g = cv.getContext('2d');
+g.fillStyle = '#05060f'; g.fillRect(0, 0, 1024, 640);
+for (let i = 0; i < 500; i++) {
+  g.fillStyle = `rgba(255,${200 + Math.random() * 55 | 0},${120 + Math.random() * 100 | 0},${0.3 + Math.random() * 0.7})`;
+  g.beginPath();
+  g.arc(Math.random() * 1024, Math.random() * 640, Math.random() * 1.8 + 0.4, 0, 6.283);
+  g.fill();
+}
+const starWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 14),
+  new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv)}));
+starWall.position.set(0, 7, -10.2);
+scene.add(starWall);
+
+// 2. Ảnh gradient tím-xanh cho các LED dọc (thay bằng ảnh thật của bạn sau)
+const gc = document.createElement('canvas'); gc.width = 128; gc.height = 512;
+const gg = gc.getContext('2d');
+const lg = gg.createLinearGradient(0, 0, 128, 512);
+lg.addColorStop(0, '#c9b8ff'); lg.addColorStop(0.5, '#7a6cff'); lg.addColorStop(1, '#3b82f6');
+gg.fillStyle = lg; gg.fillRect(0, 0, 128, 512);
+const stripImg = gc.toDataURL();
+
+// 3. Các màn LED (tên, rộng, cao, x, y, z, ảnh). Đáy màn cách sàn sân khấu 0,3 m
+  led('LED chính • 16:9',  10, 5.625,  0,   3.96, -9.8, 'visual.jpg');
+  led('LED dọc trái trong', 1.4, 7,   -6.5, 4.65, -9.8, stripImg);
+  led('LED dọc phải trong', 1.4, 7,    6.5, 4.65, -9.8, stripImg);
+  led('LED dọc trái ngoài', 1.2, 4.8, -8.7, 3.55, -9.8, stripImg);
+  led('LED dọc phải ngoài', 1.2, 4.8,  8.7, 3.55, -9.8, stripImg);
+  led('LED Logo', 3, 0.8, 0, 7.5, -9.8);
+ 4. Cột đen ngăn giữa các màn
+[-5.4, 5.4, -7.6, 7.6].forEach(x => box(0.6, 8, 0.6, 0x0a0a12, x, 4.85, -9.6));
+
+// 5. Cột đèn chấm sáng ở rìa
+const dotsGroup = new THREE.Group(); scene.add(dotsGroup);
+[-9.7, 9.7].forEach(x => {
+  for (let y = 1.6; y < 7.5; y += 0.45) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8),
+      new THREE.MeshBasicMaterial({color: 0xffd98a}));
+    d.position.set(x, y, -9.5); dotsGroup.add(d);
+  }
+});
+ 6. Bậc thang giữa phía trước sân khấu (sân khấu cao 0,85 m, sàn -0,35 m)
+[0.55, 0.25, -0.05].forEach((top, i) => {
+  const hgt = top + 0.35;
+  box(8, hgt, 0.6, 0x15152a, 0, -0.35 + hgt / 2, 0.3 + i * 0.6);
+});
+ 7. Đèn moving head hai bên, chiếu chéo lên
+function moverBeam(x, tilt) {
+  box(0.7, 0.5, 0.7, 0x111111, x, 1.1, -1);
+  const L = 12;
+  const geo = new THREE.ConeGeometry(0.9, L, 24, 1, true);
+  geo.translate(0, -L / 2, 0);
+  const c = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color: 0xffe9b0, transparent: true, opacity: 0.18,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+  c.position.set(x, 1.3, -1);
+  c.rotation.z = Math.PI + tilt;
+  scene.add(c);
+  return c;
+}
+const mvL = moverBeam(-9.3, 0.45);
+const mvR = moverBeam(9.3, -0.45);
+
+// 8. Khói mỏng sát sàn
+const fc = document.createElement('canvas'); fc.width = fc.height = 128;
+const fg = fc.getContext('2d');
+const gr = fg.createRadialGradient(64, 64, 0, 64, 64, 64);
+gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+fg.fillStyle = gr; fg.fillRect(0, 0, 128, 128);
+const fogTex = new THREE.CanvasTexture(fc);
+const fogGroup = new THREE.Group(); scene.add(fogGroup);
+for (let i = 0; i < 14; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: fogTex, transparent: true, opacity: 0.3, depthWrite: false}));
+  s.scale.set(7, 3, 1);
+  s.position.set(-9 + i * 1.4, 1.5, -2 - (i % 3) * 1.2);
+  s.userData = {x0: s.position.x, ph: i};
+  fogGroup.add(s);
+}
+
+// 9. Chuyển động của khói và moving head
+const fxClock2 = new THREE.Clock();
+(function fx2() {
+  requestAnimationFrame(fx2);
+  const t = fxClock2.getElapsedTime();
+  fogGroup.children.forEach(s => {
+    s.position.x = s.userData.x0 + Math.sin(t * 0.2 + s.userData.ph) * 0.8;
+    s.material.opacity = 0.28 + 0.1 * Math.sin(t * 0.5 + s.userData.ph);
+  });
+  mvL.rotation.z = Math.PI + 0.45 + Math.sin(t * 0.9) * 0.25;
+  mvR.rotation.z = Math.PI - 0.45 - Math.sin(t * 0.9) * 0.25;
+})();
+
+// 10. Nút bật/tắt khói
+(function () {
+  const b = document.createElement('button');
+  b.textContent = 'Khói'; let on = true;
+  b.onclick = () => { on = !on; fogGroup.visible = on; b.style.opacity = on ? 1 : 0.5; };
   document.getElementById('ui').appendChild(b);
 })();
 addEventListener('resize', () => {
