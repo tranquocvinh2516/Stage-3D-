@@ -103,6 +103,80 @@ function led(name, w, h, x, y, z, img){
 led('LED 03', 6.5, 4,   -6.5,  3.2, -9.8, 'visual.jpg');
 led('LED 05', 6.5, 4,    6.5,  3.2, -9.8, 'visual.jpg');
 led('LED 08 • Logo', 1.5, 1.5, 0, 6.5, -9.8);
+  // ===== LED CHÍNH + PHÔNG NỀN =====
+// Khe giữa hai màn LED rộng 6,5 m nên LED chính để 6 x 4 m
+led('LED 04 • LED chính', 6, 4, 0, 3.2, -9.8, 'visual.jpg');
+
+const backdrop = new THREE.Mesh(
+  new THREE.PlaneGeometry(20, 12),
+  new THREE.MeshStandardMaterial({color: 0x0b1535}));
+backdrop.position.set(0, 6, -10.1);
+scene.add(backdrop);
+
+// ===== GIÀN ĐÈN VÀ ĐÈN BEAM =====
+box(18, 0.3, 0.3, 0x888888, 0, 9, -3);          // thanh truss
+
+const beams = new THREE.Group(); scene.add(beams);
+const beamList = [];
+const N = 7, LAMP_Y = 8.85, LAMP_Z = -3, H = LAMP_Y - 0.85;
+
+for (let i = 0; i < N; i++) {
+  const x = -8 + i * (16 / (N - 1));
+  box(0.4, 0.4, 0.4, 0x222222, x, 8.8, LAMP_Z);  // thân đèn
+
+  const geo = new THREE.ConeGeometry(1.4, H, 32, 1, true);
+  geo.translate(0, -H / 2, 0);                    // đỉnh nón nằm tại đèn
+  const cone = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0.14,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+  cone.position.set(x, LAMP_Y, LAMP_Z);
+  beams.add(cone);
+
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.3,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
+  pool.rotation.x = -Math.PI / 2;
+  pool.position.set(x, 0.87, LAMP_Z);
+  beams.add(pool);
+
+  beamList.push({cone, pool, x});
+}
+
+// Đèn rọi màu lên sân khấu
+const washL = new THREE.PointLight(0x3355ff, 80, 35); washL.position.set(-8, 6, -2);
+const washR = new THREE.PointLight(0xff33aa, 80, 35); washR.position.set( 8, 6, -2);
+scene.add(washL, washR);
+
+// Hiệu ứng chuyển động (vòng lặp riêng, không đụng code cũ)
+const fxClock = new THREE.Clock();
+(function fx() {
+  requestAnimationFrame(fx);
+  const t = fxClock.getElapsedTime();
+  beamList.forEach((b, i) => {
+    const a = Math.sin(t * 0.8 + i) * 0.35;        // lắc ngang
+    const c = Math.cos(t * 0.6 + i * 0.7) * 0.15;  // lắc dọc
+    b.cone.rotation.z = a;
+    b.cone.rotation.x = c;
+    const hue = (t * 0.05 + i / N) % 1;            // đổi màu từ từ
+    b.cone.material.color.setHSL(hue, 1, 0.6);
+    b.pool.material.color.setHSL(hue, 1, 0.5);
+    b.pool.material.opacity = 0.25 + 0.15 * Math.sin(t * 2 + i);
+    b.pool.position.x = b.x + H * Math.sin(a);     // vệt sáng đi theo tia
+    b.pool.position.z = LAMP_Z - H * Math.sin(c);
+  });
+  washL.intensity = 80 + 30 * Math.sin(t * 1.5);
+  washR.intensity = 80 + 30 * Math.cos(t * 1.5);
+})();
+
+// Nút bật/tắt đèn beam
+(function () {
+  const b = document.createElement('button');
+  b.textContent = 'Đèn Beam';
+  let on = true;
+  b.onclick = () => { on = !on; beams.visible = on; b.style.opacity = on ? 1 : 0.5; };
+  document.getElementById('ui').appendChild(b);
+})();
 addEventListener('resize', () => {
   camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
