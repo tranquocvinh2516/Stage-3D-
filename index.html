@@ -88,7 +88,21 @@ for (let r = 0; r < 16; r++) {
     box(0.5, 0.5, 0.5, 0xe8605a, c * 0.8, y + 0.25, 6 + r * 1.1, seats);
   }
 }
+function led(name, w, h, x, y, z, img){
+  const mat = new THREE.MeshBasicMaterial({color: 0x2244aa});
+  if (img) new THREE.TextureLoader().load(img, t => {
+    mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(x, y, z); scene.add(m);
+  addLabel(`${name} • ${w} × ${h} m`, new THREE.Vector3(x, y + h/2 + 0.4, z));
+  return m;
+}
 
+//   tên      rộng  cao   x     y     z     ảnh
+led('LED 03', 6.5, 4,   -6.5,  3.2, -9.8, 'visual.jpg');
+led('LED 05', 6.5, 4,    6.5,  3.2, -9.8, 'visual.jpg');
+led('LED 08 • Logo', 1.5, 1.5, 0, 6.5, -9.8);
 addEventListener('resize', () => {
   camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
